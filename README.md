@@ -15,7 +15,7 @@ Turn any portrait, idol Polaroid (Cheki), or illustration into a **Kayou-style H
 ### Via Skills CLI (Antigravity / Claude Code / Codex / Cursor)
 
 ```bash
-npx skills add <your-github-username>/hr-3d-card-skill
+npx skills add ljq1771-ui/hr-3d-card-skill
 ```
 
 ### Manual Project Installation
