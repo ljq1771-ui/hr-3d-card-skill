@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .stage-3d {
+      perspective: 880px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .card-3d {
+      width: 226px;
+      height: 358px;
+      transform-style: preserve-3d;
+      will-change: transform;
+      border-radius: 14px;
+      position: relative;
+      cursor: grab;
+    }
+    .card-3d:active {
+      cursor: grabbing;
+    }
+    .card-thickness {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #e2e8f0 0%, #475569 36%, #0f172a 68%, #cbd5e1 100%);
+      transform: translateZ(-5px);
+      box-shadow: 0 18px 34px -10px rgba(0, 0, 0, 0.58);
+    }
+    .card-window {
+      position: absolute;
+      inset: 4px;
+      border-radius: 10.5px;
+      overflow: hidden;
+      transform: translateZ(0px);
+      background: #101218;
+    }
+    .card-frame-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transform: translateZ(13px);
+    }
+    .card-glare {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      pointer-events: none;
+      transform: translateZ(16px);
+      mix-blend-mode: screen;
+      opacity: 0.52;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1.5 space-y-2 min-w-0">
+    <!-- Single Compact Control Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-1 overflow-x-auto whitespace-nowrap">
+        <button data-mode="0" class="mode-btn px-2 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] transition">
+          光栅双变
+        </button>
+        <button data-mode="1" class="mode-btn px-2 py-1 rounded font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] opacity-80 hover:opacity-100 transition">
+          HR 立体闪卡
+        </button>
+        <button data-mode="2" class="mode-btn px-2 py-1 rounded font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] opacity-80 hover:opacity-100 transition">
+          原切镭射
+        </button>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <label class="text-[var(--muted-foreground)] flex items-center gap-1.5 whitespace-nowrap">
+          <span>3D景深</span>
+          <input id="depthRange" type="range" min="0" max="100" value="76" class="w-16 accent-[var(--primary)]" />
+        </label>
+        <button id="autoBtn" class="px-2 py-1 rounded border border-[var(--border)] text-[var(--foreground)] opacity-90 hover:opacity-100 whitespace-nowrap">
+          自动晃动: 开
+        </button>
+      </div>
+    </div>
+
+    <!-- Compact 3D Lenticular Card Stage (<= 430px inline budget) -->
+    <div id="stage" class="stage-3d w-full flex flex-col items-center justify-center py-2.5">
+      <div id="card" class="card-3d">
+        <div id="thickness" class="card-thickness"></div>
+        <div class="card-window">
+          <canvas id="glCanvas" width="452" height="716" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- Floating Hot-Stamped HR · 3D Frame -->
+        <svg class="card-frame-layer w-full h-full" viewBox="0 0 226 358" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="silverFoil" x1="0" y1="0" x2="226" y2="358" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#F8FAFC" />
+              <stop offset="28%" stop-color="#94A3B8" />
+              <stop offset="52%" stop-color="#FFFFFF" />
+              <stop offset="78%" stop-color="#64748B" />
+              <stop offset="100%" stop-color="#E2E8F0" />
+            </linearGradient>
+            <linearGradient id="goldTrim" x1="226" y1="0" x2="0" y2="358" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FDE69A" />
+              <stop offset="48%" stop-color="#B99345" />
+              <stop offset="76%" stop-color="#FFF2BE" />
+              <stop offset="100%" stop-color="#8F6B29" />
+            </linearGradient>
+            <filter id="badgeShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000000" flood-opacity="0.68" />
+            </filter>
+          </defs>
+
+          <rect x="2" y="2" width="222" height="354" rx="12.5" stroke="url(#silverFoil)" stroke-width="4" />
+          <rect x="5" y="5" width="216" height="348" rx="9.8" stroke="url(#goldTrim)" stroke-width="1.1" opacity="0.88" />
+          <polygon points="103,4 123,4 113,14" fill="#11141d" stroke="url(#goldTrim)" stroke-width="1.2" />
+
+          <g id="svgBadge" filter="url(#badgeShadow)" style="transition: opacity 0.25s ease; opacity: 0;">
+            <polygon points="31,12 48,20.5 48,39.5 31,48 14,39.5 14,20.5" fill="#12151f" stroke="url(#silverFoil)" stroke-width="2.1" />
+            <polygon points="31,15 45.2,22.2 45.2,37.8 31,45 16.8,37.8 16.8,22.2" fill="none" stroke="url(#goldTrim)" stroke-width="0.9" />
+            <text x="31" y="28.5" text-anchor="middle" fill="#F8FAFC" font-size="12" font-weight="800" letter-spacing="0.5">HR</text>
+            <text x="31" y="40.2" text-anchor="middle" fill="#FDE69A" font-size="12" font-weight="800" letter-spacing="0.3">3D</text>
+          </g>
+        </svg>
+
+        <div id="glare" class="card-glare"></div>
+      </div>
+
+      <div id="hintText" class="mt-2 text-xs text-[var(--muted-foreground)] text-center">
+        左右拖动卡片体验「光栅双变（原切 ⇄ HR浮雕）」与5层裸眼3D景深
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const IMG_ORIG_B64 = "data:image/jpeg;base64,__WEB_COL_B64__";
+    const IMG_HR_B64   = "data:image/jpeg;base64,__WEB_HR_B64__";
+    const IMG_MAP_B64  = "data:image/jpeg;base64,__WEB_MAP_B64__";
+
+    const stage = document.getElementById('stage');
+    const card = document.getElementById('card');
+    const glare = document.getElementById('glare');
+    const thickness = document.getElementById('thickness');
+    const canvas = document.getElementById('glCanvas');
+    const depthRange = document.getElementById('depthRange');
+    const autoBtn = document.getElementById('autoBtn');
+    const hintText = document.getElementById('hintText');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+
+    let currentMode = 0;
+    let autoPlay = true;
+    let isPointerDown = false;
+    let targetX = 0, targetY = 0;
+    let curX = 0, curY = 0;
+    let depthAmount = 0.76;
+
+    const modeHints = [
+      '左右倾斜卡片：微透镜光栅在「原切拍立得」与「HR立体浮雕」间折射切换',
+      'HR 立体浮雕模式：前景道具与签名凸出、背景满星镭射深陷的5层空间纵深',
+      '原切镭射模式：100%保留原切笔触，叠加5层裸眼3D视差与珠光烫银'
+    ];
+
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentMode = parseInt(btn.dataset.mode, 10);
+        modeBtns.forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'mode-btn px-2 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] transition'
+            : 'mode-btn px-2 py-1 rounded font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] opacity-80 hover:opacity-100 transition';
+        });
+        hintText.textContent = modeHints[currentMode];
+        const sb = document.getElementById('svgBadge');
+        if (sb) sb.style.opacity = (currentMode === 2) ? '1' : '0';
+      });
+    });
+
+    depthRange.addEventListener('input', e => {
+      depthAmount = parseFloat(e.target.value) / 100.0;
+    });
+
+    autoBtn.addEventListener('click', () => {
+      autoPlay = !autoPlay;
+      autoBtn.textContent = autoPlay ? '自动晃动: 开' : '自动晃动: 关';
+      if (!autoPlay) { targetX = 0; targetY = 0; }
+    });
+
+    function updatePointer(clientX, clientY) {
+      const rect = card.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      targetX = Math.max(-1.15, Math.min(1.15, (clientX - cx) / (rect.width * 0.55)));
+      targetY = Math.max(-1.15, Math.min(1.15, (clientY - cy) / (rect.height * 0.55)));
+    }
+
+    stage.addEventListener('pointerdown', e => {
+      isPointerDown = true;
+      if (autoPlay) { autoPlay = false; autoBtn.textContent = '自动晃动: 关'; }
+      updatePointer(e.clientX, e.clientY);
+    });
+    window.addEventListener('pointermove', e => {
+      if (isPointerDown) updatePointer(e.clientX, e.clientY);
+    });
+    stage.addEventListener('pointermove', e => {
+      if (!isPointerDown && e.pointerType === 'mouse') {
+        if (autoPlay) { autoPlay = false; autoBtn.textContent = '自动晃动: 关'; }
+        updatePointer(e.clientX, e.clientY);
+      }
+    });
+    stage.addEventListener('pointerleave', () => {
+      if (!isPointerDown) { targetX = 0; targetY = 0; }
+    });
+    window.addEventListener('pointerup', () => { isPointerDown = false; });
+
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+
+    const vsSrc = `
+      attribute vec2 a_pos;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = vec2(a_pos.x * 0.5 + 0.5, 0.5 - a_pos.y * 0.5);
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+    const fsSrc = `
+      precision highp float;
+      varying vec2 v_uv;
+      uniform sampler2D u_orig;
+      uniform sampler2D u_hr;
+      uniform sampler2D u_map;
+      uniform vec2 u_tilt;
+      uniform float u_depth;
+      uniform float u_mode;
+      uniform float u_time;
+
+      vec3 hsv2rgb(vec3 c) {
+        vec4 K = vec4(1.0, 2.0/3.0, 1.0/3.0, 3.0);
+        vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+        return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+      }
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      vec2 reliefUV(vec2 uv, vec2 shift) {
+        const int STEPS = 18;
+        float stepSize = 1.0 / float(STEPS);
+        vec2 delta = shift / float(STEPS);
+        vec2 curUV = uv + shift * 0.50;
+        float rayH = 1.0;
+        float prevH = texture2D(u_map, clamp(curUV, 0.004, 0.996)).r;
+        for (int i = 0; i < STEPS; i++) {
+          if (rayH <= prevH) break;
+          curUV -= delta;
+          rayH -= stepSize;
+          prevH = texture2D(u_map, clamp(curUV, 0.004, 0.996)).r;
+        }
+        return clamp(curUV, 0.004, 0.996);
+      }
+
+      void main() {
+        vec2 shift = vec2(-u_tilt.x, -u_tilt.y) * (0.068 * u_depth);
+        vec2 puv = reliefUV(v_uv, shift);
+
+        vec4 mapVal = texture2D(u_map, puv);
+        float depth = mapVal.r;
+        float foilMask = mapVal.g;
+
+        vec3 colOrig = texture2D(u_orig, puv).rgb;
+        vec3 colHr   = texture2D(u_hr, puv).rgb;
+
+        float ridgePhase = v_uv.x * 350.0;
+        float ridgeWave = sin(ridgePhase);
+        float ridgeGlint = pow(max(0.0, cos(ridgePhase - u_tilt.x * 9.5)), 6.0);
+
+        vec3 baseCol;
+        float holoWeight = 0.0;
+
+        if (u_mode < 0.5) {
+          float flipSignal = u_tilt.x * 2.5 + ridgeWave * 0.16 + (depth - 0.5) * 0.22;
+          float blend = smoothstep(-0.28, 0.28, flipSignal);
+          baseCol = mix(colOrig, colHr, blend);
+          float transitionBand = 1.0 - abs(blend * 2.0 - 1.0);
+          vec3 prismFlash = hsv2rgb(vec3(fract(v_uv.y * 1.4 + u_tilt.x * 0.9), 0.72, 1.0));
+          baseCol += prismFlash * transitionBand * 0.20;
+          holoWeight = mix(0.35, 0.78, blend);
+        } else if (u_mode < 1.5) {
+          baseCol = colHr;
+          holoWeight = 0.82;
+        } else {
+          baseCol = colOrig;
+          holoWeight = 0.42;
+        }
+
+        float neighborD = texture2D(u_map, clamp(puv + vec2(0.011, 0.011), 0.004, 0.996)).r;
+        float rimLight = clamp((depth - neighborD) * 3.0, -0.16, 0.20) * u_depth;
+        baseCol += vec3(rimLight * 0.52);
+
+        float bgMask = smoothstep(0.55, 0.14, depth);
+        float angle = u_tilt.x * 1.38 + u_tilt.y * 0.85;
+        float rainbowHue = fract(puv.x * 0.88 + puv.y * 1.15 + angle * 0.78);
+        vec3 rainbow = hsv2rgb(vec3(rainbowHue, 0.76, 1.0));
+
+        vec2 starCell = floor(puv * vec2(120.0, 190.0));
+        float starSeed = hash21(starCell);
+        float starTwinkle = (starSeed > 0.48)
+          ? pow(max(0.0, sin(starSeed * 37.4 + angle * 7.8 + u_time * 1.3)), 16.0)
+          : 0.0;
+        vec3 sparkle = rainbow * starTwinkle * bgMask * 0.62 * holoWeight;
+
+        float sheenBand = pow(max(0.0, sin((puv.x + puv.y * 0.72) * 5.4 - angle * 4.3)), 3.0);
+        baseCol = mix(baseCol, baseCol * (0.86 + 0.26 * rainbow), bgMask * sheenBand * 0.45 * holoWeight);
+        baseCol += rainbow * bgMask * sheenBand * 0.24 * holoWeight + sparkle;
+
+        float silverSweep = pow(max(0.0, 1.0 - abs((puv.x * 0.85 + puv.y * 0.55) - (0.66 + u_tilt.x * 0.55 - u_tilt.y * 0.35)) * 2.8), 3.0);
+        vec3 silverSpec = mix(vec3(0.90, 0.94, 1.0), rainbow, 0.38) * foilMask * (0.20 + 0.82 * silverSweep);
+        baseCol += silverSpec;
+
+        baseCol += vec3(0.92, 0.96, 1.0) * ridgeGlint * 0.052 * (0.4 + 0.6 * abs(u_tilt.x));
+
+        gl_FragColor = vec4(clamp(baseCol, 0.0, 1.0), 1.0);
+      }
+    `;
+
+    function compileShader(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+
+    let uTilt, uDepth, uMode, uTime;
+    let texturesReady = 0;
+
+    if (gl) {
+      const prog = gl.createProgram();
+      gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(prog);
+      gl.useProgram(prog);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+      const aPos = gl.getAttribLocation(prog, 'a_pos');
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      uTilt  = gl.getUniformLocation(prog, 'u_tilt');
+      uDepth = gl.getUniformLocation(prog, 'u_depth');
+      uMode  = gl.getUniformLocation(prog, 'u_mode');
+      uTime  = gl.getUniformLocation(prog, 'u_time');
+
+      function loadTex(unit, url, uniformName) {
+        const tex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([24,26,32,255]));
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.uniform1i(gl.getUniformLocation(prog, uniformName), unit);
+
+        const img = new Image();
+        img.onload = () => {
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          texturesReady++;
+        };
+        img.src = url;
+      }
+
+      loadTex(0, IMG_ORIG_B64, 'u_orig');
+      loadTex(1, IMG_HR_B64,   'u_hr');
+      loadTex(2, IMG_MAP_B64,  'u_map');
+    }
+
+    function animate(now) {
+      const t = now * 0.001;
+      if (autoPlay && !isPointerDown) {
+        targetX = Math.sin(t * 1.45) * 0.78;
+        targetY = Math.cos(t * 0.95) * 0.32;
+      }
+
+      curX += (targetX - curX) * 0.12;
+      curY += (targetY - curY) * 0.12;
+
+      const rotY = curX * 16.5;
+      const rotX = -curY * 13.5;
+      card.style.transform = `rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+
+      const sx = (-curX * 4.2).toFixed(1);
+      const sy = (-curY * 3.5).toFixed(1);
+      thickness.style.transform = `translate3d(${sx}px, ${sy}px, -5px)`;
+
+      const gx = (50 + curX * 38).toFixed(1);
+      const gy = (45 + curY * 38).toFixed(1);
+      glare.style.background = `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,0.32) 0%, rgba(190,220,255,0.10) 32%, rgba(0,0,0,0) 66%)`;
+
+      if (gl && texturesReady === 3) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(uTilt, curX, curY);
+        gl.uniform1f(uDepth, depthAmount);
+        gl.uniform1f(uMode, currentMode);
+        gl.uniform1f(uTime, t);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
